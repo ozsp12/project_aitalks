@@ -1,0 +1,508 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,tikz,geometry,fancyhdr,microtype,hyperref}
+\usetikzlibrary{arrows.meta,calc}
+\geometry{margin=24mm}
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small AI Talks}
+\fancyhead[R]{\small Episode 01}
+\fancyfoot[C]{\thepage}
+\renewcommand{\footrulewidth}{0.4pt}
+\setlength{\headheight}{14pt}
+\newtheorem{proposition}{Proposition}
+\newtheorem{theorem}{Theorem}
+\newcommand{\R}{\mathbb R}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\title{\Large\textsc{AI Talks -- Episode 01}\\[8pt]\LARGE Is Classical Machine Learning Becoming Obsolete?\\[6pt]\large Perceptrons, XOR, and the Geometry of Logistic Regression}
+\author{Companion note to the conversation hosted by\\Osvaldo L. Santos-Pereira, PhD}
+\date{December 2026}
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+\begin{abstract}
+The emergence of foundation models raises the question of whether task-specific statistical learning is becoming redundant. This note distinguishes changes in deployment practice from mathematical limitations of model classes. The exclusive-or problem illustrates the role of feature representations and interactions, whereas complete separation in logistic regression illustrates the distinction between classification accuracy and existence of a finite maximum-likelihood estimate. We prove the result associated with Exercise 4.14 of Bishop's textbook, derive its geometric interpretation, and relate it to the implicit bias of gradient descent.
+\end{abstract}
+\noindent\textbf{Source conversation:} \url{https://www.youtube.com/watch?v=hxrooUrWyNA}
+
+\section{Introduction}
+The mathematical problem of learning from observations predates both computers and artificial intelligence. In the seventeenth century, Edmond Halley used mortality records from Breslau to construct estimates of survival and investigate the valuation of life annuities \cite{halley}. His work illustrates a distinction fundamental to modern statistical modeling: the observed data are not themselves the quantity of interest, but supply information from which it can be estimated. In astronomy, by contrast, the laws of motion constrain the equations that are fitted to observations. These two traditions---empirical estimation and the use of physical laws---are not mutually exclusive.
+
+By the twentieth century, classification had become a mathematical problem in its own right. Fisher's study of discriminant analysis in 1936 \cite{fisher} sought linear combinations of measurements useful for distinguishing botanical species. Durand's investigation of consumer credit in 1941 \cite{durand} employed statistical formulae to assess repayment risk. The latter also illustrates an enduring difficulty: the outcome of a rejected loan is generally unobserved, so a model fitted solely to granted loans can inherit the selection imposed by earlier decisions. In 1972, Glahn and Lowry's model output statistics \cite{glahn} provided a particularly clear example of how physical numerical forecasts and statistical relationships with observations could be combined.
+
+In parallel, research on the nervous system suggested a different way to approach computation. McCulloch and Pitts \cite{mcp} proposed in 1943 a logical description of networks of idealized neurons. Each unit could be understood as transforming a collection of inputs into a discrete output. In 1949, Hebb \cite{hebb} examined how modifications of connections might underlie learning. These ideas were developed in a computational direction by Rosenblatt \cite{rosenblatt}, whose perceptron, published in 1958, incorporated mechanisms for modifying the connections between units in response to experience. Statistical modeling was advancing along a related, but distinct, route: Cox's work on binary sequences in the same year \cite{cox} investigated relationships between binary outcomes and explanatory variables.
+
+The perceptron makes a remarkably simple mathematical question explicit: can one separate two sets of points by a hyperplane? Its simplicity is also its limitation. Minsky and Papert \cite{minsky} examined the computational restrictions of particular perceptron architectures in 1969; the impossibility of solving exclusive-or with a single affine threshold is a representative example. This limitation applies to that restricted model, not to neural computation in general. The renewed interest in multilayer networks, exemplified by Rumelhart, Hinton and Williams' account of backpropagation in 1986 \cite{rumelhart}, addressed a different mathematical problem: the construction of useful intermediate representations by adjusting the parameters of several layers. Support-vector networks \cite{cortes} later offered another framework in which the geometry of separation and nonlinear representations could be developed together.
+
+These historical developments motivate the central question of the episode: has the emergence of generative artificial intelligence made classical machine learning obsolete? The modern transformer \cite{vaswani} is itself a neural architecture. Its success changes how a predictive system can be constructed and deployed; it does not invalidate the mathematical problems of classification, regression, estimation and model selection. Hollmann et al. \cite{hollmann}, for example, demonstrate the promise of pretrained foundation models for tabular prediction on benchmarks of up to 10,000 observations. This result does not establish that general-purpose language models dominate every structured prediction problem. Model comparison must consider the same data, the same objective, realistic evaluation and constraints on cost, throughput and reliability.
+
+There is a similar distinction between evidence and conjecture in applications. Brynjolfsson et al. \cite{brynjolfsson} documented productivity improvements in a customer-support setting, whereas the MASAI trial \cite{lang} investigated AI-supported mammographic screening in a defined clinical workflow. Neither study establishes a universal advantage for general-purpose AI systems. The episode's speculation about an AI market contraction is not a verified prediction, and the specific funding figures and chest-radiograph comparison mentioned in the recording are not used here as evidence.
+
+The purpose of this note is therefore not to rank particular technologies. It is to examine three mathematical questions that survive changes in computational architecture: what a perceptron can represent, why the maximum-likelihood estimator of logistic regression may fail to exist as a finite vector, and how gradient descent may nevertheless select a particular direction in parameter space. We begin with the geometry and notation needed to understand these questions.
+
+\section{Preliminaries}
+\subsection{Observations, vectors and affine functions}
+Suppose we wish to distinguish two classes of objects. Each object is described by a finite collection of numerical measurements. For example, two measurements of a plant might be the length and width of its petals. We collect the measurements in a vector
+\begin{equation}
+ z=(z_1,z_2,\ldots,z_p)^T\in\R^p.
+ \label{eq:vector}
+\end{equation}
+The superscript $T$ denotes transposition; we regard $z$ as a column vector. If each object is assigned a label $t\in\{0,1\}$, then a collection of $N$ observations is the set of pairs
+\begin{equation}
+ \mathcal D=\{(z_n,t_n):n=1,\ldots,N\}.
+ \label{eq:dataset}
+\end{equation}
+Here the subscript $n$ in Eq.~\eqref{eq:dataset} enumerates observations, whereas the subscript $i$ in Eq.~\eqref{eq:vector} enumerates coordinates of a single observation. They play different roles.
+
+We seek a simple real-valued function of the vector $z$ whose sign can distinguish the two classes. An affine function is specified by a weight vector $a=(a_1,\ldots,a_p)^T$ and a scalar $b$:
+\begin{equation}
+ f(z)=a^Tz+b=\sum_{i=1}^{p}a_i z_i+b.
+ \label{eq:affine}
+\end{equation}
+The components of $a$ determine how the coordinates contribute to the value of $f$. The scalar $b$, called the bias or intercept, is not an additional measurement. It is a constant that can shift the threshold independently of the measurements. The function $f$ is linear only when $b=0$; otherwise it is affine.
+
+\subsection{The perceptron}
+A perceptron in its elementary binary form combines Eq.~\eqref{eq:affine} with a threshold function. Define
+\begin{equation}
+ H(s)=\begin{cases}
+  0,&s<0,\\
+  1,&s\geq0.
+ \end{cases}
+ \label{eq:threshold}
+\end{equation}
+The predicted class is obtained by evaluating the affine function and then applying the threshold:
+\begin{equation}
+ \widehat t=H(a^Tz+b).
+ \label{eq:perceptron}
+\end{equation}
+Thus the computation has two distinct stages. First, the vector of measurements is reduced to one scalar by a weighted sum. Second, the scalar is converted into a binary value. The architecture in Fig.~\ref{fig:perceptron} is a mathematical abstraction, rather than a physiological model of a living neuron.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth, font=\small, node distance=8mm]
+\node[draw,circle,fill=white,minimum size=12mm] (sum) at (3.1,0) {$\sum$};
+\foreach \i/\yy in {1/1.65,2/.55,p/-.85}{
+ \node[draw,circle,minimum size=8mm,inner sep=1pt] (z\i) at (0,\yy) {$z_{\i}$};
+ \draw[->] (z\i.east)--(sum) node[pos=.49,above,sloped] {$a_{\i}$};
+}
+\node at (0,-.15) {$\vdots$};
+\node[draw,circle,minimum size=8mm,inner sep=1pt] (one) at (0,2.75) {$1$};
+\draw[->] (one.east)--(sum) node[pos=.49,above,sloped] {$b$};
+\node[draw,rounded corners=2pt,minimum width=17mm,minimum height=11mm] (step) at (5.7,0) {$H(f)$};
+\draw[->] (sum)--(step) node[midway,above] {$f(z)$};
+\draw[->] (step)--(7.3,0) node[right] {$\widehat t$};
+\node[align=center] at (0,-1.48) {Inputs};
+\node[align=center] at (3.1,-1.48) {Affine sum};
+\node[align=center] at (5.7,-1.48) {Threshold};
+\end{tikzpicture}
+\caption{An elementary perceptron. Each input is multiplied by its corresponding weight. The constant input $1$ contributes the intercept $b$. The sum is passed through the threshold function.}
+\label{fig:perceptron}
+\end{figure}
+
+For example, take two measurements $z_1=2$ and $z_2=1$, and choose $a=(1,-2)^T$. The weighted contributions cancel: $a^Tz=0$. If $b=-1$, the final value is $f(z)=-1$ and the perceptron assigns the object to class $0$. If $b=1$, its class becomes $1$. The inputs and the weights have not changed. This is the simplest illustration of the role of the bias.
+
+\subsection{Geometry and linear separability}
+We now interpret the preceding computation geometrically. For $a\neq0$, the set on which the affine function vanishes is
+\begin{equation}
+ \mathcal H=\{z\in\R^p:a^Tz+b=0\}.
+ \label{eq:hyperplane}
+\end{equation}
+It is a line if $p=2$, a plane if $p=3$, and an affine hyperplane in general. To see why $a$ is normal to this hyperplane, take any two points $P,Q\in\mathcal H$. Subtraction of their defining equations gives
+\begin{equation}
+ a^T(P-Q)=0.
+ \label{eq:orthogonal}
+\end{equation}
+Equation~\eqref{eq:orthogonal} shows that every displacement along the hyperplane is orthogonal to $a$. The direction of $a$ determines its orientation, while changing $b$ with $a$ held fixed translates it. The two open half-spaces are distinguished by the signs of $f$.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,scale=1.05,font=\small]
+\draw[->] (-.2,0)--(6.1,0) node[right]{$z_1$};
+\draw[->] (0,-.25)--(0,3.9) node[above]{$z_2$};
+\draw[thick] (.9,0)--(4.7,3.8) node[above right]{$\mathcal H$};
+\draw[dashed] (2.1,0)--(5.9,3.8) node[right]{$\mathcal H'$};
+\draw[very thick,->] (2.8,1.9)--(3.6,1.1) node[below right]{$a$};
+\fill (4.2,.65) circle (2.3pt); \fill (5.15,1.6) circle (2.3pt); \fill (3.6,.35) circle (2.3pt);
+\foreach \x/\y in {1/2.3,1.9/3.15,.6/1.2}{\draw[thick] (\x,\y) circle (2.4pt);}
+\node at (1.15,3.65) {$f<0$};
+\node at (5.1,.4) {$f>0$};
+\end{tikzpicture}
+\caption{A separating line with normal vector $a$. Open and filled points denote the two classes. Changing only the intercept produces a parallel line $\mathcal H'$. The signs refer to the solid line.}
+\label{fig:boundary}
+\end{figure}
+
+We say that the data in Eq.~\eqref{eq:dataset} are strictly linearly separable if an affine function can assign a strictly positive value to every observation of class $1$ and a strictly negative value to every observation of class $0$. It is convenient to replace the binary label by a sign:
+\begin{equation}
+ y_n=2t_n-1\in\{-1,1\}.
+ \label{eq:signedlabel}
+\end{equation}
+Both separation conditions can then be expressed in a single inequality,
+\begin{equation}
+ y_n(a^Tz_n+b)>0,\qquad n=1,\ldots,N.
+ \label{eq:separation}
+\end{equation}
+The strict inequality excludes points on the separating hyperplane. This matters when we later consider limits of probabilities.
+
+\subsection{A short note on the learning rule}
+A perceptron need not be given its weights in advance. To write the update compactly, introduce the augmented vectors
+\begin{equation}
+ w=(b,a^T)^T,\qquad \widetilde z=(1,z^T)^T.
+ \label{eq:augment}
+\end{equation}
+The affine function is now the scalar product $f(z)=w^T\widetilde z$. Starting from $w=0$, the elementary perceptron rule, with unit step size, changes $w$ only when an example has nonpositive signed score:
+\begin{equation}
+ w\longmapsto w+y_n\widetilde z_n
+ \quad\text{if}\quad y_nw^T\widetilde z_n\leq0.
+ \label{eq:perceptronrule}
+\end{equation}
+This update adds a vector of the correct sign and thereby moves the current score for that observation in the desired direction. It does not necessarily increase the score of every other observation. Nevertheless, for strictly separable finite data the process terminates after finitely many such corrections, provided the observations continue to be inspected. The classic convergence argument is due to Novikoff \cite{novikoff}.
+
+\begin{theorem}[Perceptron convergence]
+Let a unit vector $v$ separate the augmented observations with signed scores at least $\gamma>0$, and suppose $\|\widetilde z_n\|\leq R$ for all $n$. Starting from zero, rule \eqref{eq:perceptronrule} makes at most $(R/\gamma)^2$ corrections.
+\end{theorem}
+\begin{proof}
+After $k$ corrections denote the current vector by $w_k$. Taking its scalar product with $v$, every correction adds at least $\gamma$. Consequently,
+\begin{equation}
+ v^Tw_k\geq k\gamma.
+ \label{eq:convone}
+\end{equation}
+The squared length has a different bound. Expanding the square for a corrected observation gives
+\begin{equation}
+ \|w_{k+1}\|^2=\|w_k\|^2+2y_nw_k^T\widetilde z_n+\|\widetilde z_n\|^2.
+ \label{eq:convtwo}
+\end{equation}
+The middle term in Eq.~\eqref{eq:convtwo} is nonpositive by the condition for correction. Hence each correction increases the squared length by at most $R^2$, so $\|w_k\|\leq R\sqrt{k}$. Since $v$ has unit length, the Cauchy--Schwarz inequality and Eq.~\eqref{eq:convone} imply $k\gamma\leq R\sqrt{k}$. For $k>0$ this gives the claimed bound.
+\end{proof}
+This theorem concerns the existence of a separating vector found by the rule; it does not guarantee that the resulting vector is unique or maximizes the distance between the classes.
+
+
+\section{The exclusive-or problem}
+The preceding convergence theorem assumes that a separating hyperplane exists. We now examine the smallest familiar example in which it does not. The exclusive-or operation assigns the value $1$ to two different bits and $0$ to two equal bits. Its four possible outcomes are presented in Table~\ref{tab:xor}.
+
+\begin{table}[htbp]
+\centering
+\caption{Truth table for exclusive-or (XOR).}
+\label{tab:xor}
+\begin{tabular}{ccc}\toprule
+$x_1$&$x_2$&$t=x_1\oplus x_2$\\ \midrule
+0&0&0\\0&1&1\\1&0&1\\1&1&0\\\bottomrule
+\end{tabular}
+\end{table}
+
+The problem consists of four points of the plane, located at the corners of the unit square. The label of each point is determined exactly by its coordinates. Can Eq.~\eqref{eq:perceptron} reproduce this rule with one threshold unit?
+
+\begin{proposition}
+The XOR data are not strictly linearly separable in $\R^2$.
+\end{proposition}
+\begin{proof}
+Suppose that the affine function $f(x)=b+a_1x_1+a_2x_2$ separates the classes. At the points with label $0$, strict separation requires
+\begin{equation}
+ b<0,\qquad b+a_1+a_2<0.
+ \label{eq:xorneg}
+\end{equation}
+At the two remaining points, the label is $1$, so the corresponding conditions are
+\begin{equation}
+ b+a_1>0,\qquad b+a_2>0.
+ \label{eq:xorpos}
+\end{equation}
+Adding the inequalities in Eq.~\eqref{eq:xorneg} gives $2b+a_1+a_2<0$. Adding those in Eq.~\eqref{eq:xorpos} gives $2b+a_1+a_2>0$. This is a contradiction.
+\end{proof}
+
+The geometric reason for this impossibility is evident in Fig.~\ref{fig:xor}. Each pair of equal-class points defines a diagonal segment. Any line placing both endpoints on one open side must place the whole segment on that side as well. The two segments meet at the center of the square; that common point cannot lie strictly on opposite sides of the same line.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=2.6,>=Stealth]
+\draw[->] (-.18,0)--(1.28,0) node[right]{$x_1$};
+\draw[->] (0,-.18)--(0,1.25) node[above]{$x_2$};
+\draw[dashed,gray] (0,0)--(1,1); \draw[dashed,gray] (0,1)--(1,0);
+\foreach \x/\y in {0/0,1/1} {\draw[fill=white,thick] (\x,\y) ++(-.035,-.035) rectangle ++(.07,.07);}
+\foreach \x/\y in {0/1,1/0} {\fill (\x,\y) circle (.039);}
+\node[below left] at (0,0){$0$}; \node[above right] at (1,1){$0$};
+\node[above left] at (0,1){$1$}; \node[below right] at (1,0){$1$};
+\fill[gray] (.5,.5) circle (.018);
+\node[right] at (.53,.5) {$\left(\frac12,\frac12\right)$};
+\end{tikzpicture}
+\caption{XOR in the input space. The class convex hulls are diagonal segments sharing their midpoint.}
+\label{fig:xor}
+\end{figure}
+
+The impossibility concerns the chosen coordinates, not the logical operation itself. Consider the map
+\begin{equation}
+ \phi(x)=(x_1,x_2,x_1x_2)^T.
+ \label{eq:xormap}
+\end{equation}
+Equation~\eqref{eq:xormap} introduces a third coordinate, the product of the original two. On the binary domain, the XOR operation has the algebraic representation
+\begin{equation}
+ t=x_1+x_2-2x_1x_2.
+ \label{eq:xor}
+\end{equation}
+Using Eq.~\eqref{eq:xor}, taking $a=(1,1,-2)^T$ and $b=-1/2$ therefore yields $f(\phi(x))=t-1/2$. This value is positive exactly when the label is $1$. The same problem that was not linearly separable in two dimensions is now separable in three dimensions. In the original coordinates, the corresponding decision rule is nonlinear. Multilayer networks can learn such intermediate representations; trees can also represent the interaction, although a greedy tree algorithm may fail to discover it if each individual split offers no immediate improvement.
+
+There is a further statistical lesson. Assume all four rows of Table~\ref{tab:xor} occur with equal frequency. Among the two rows with $x_1=0$, one has label $1$; the same is true among the two rows with $x_1=1$. Hence
+\begin{equation}
+ P(t=1\mid x_1=0)=P(t=1\mid x_1=1)=\frac12.
+ \label{eq:xorind}
+\end{equation}
+Exactly the same relation as Eq.~\eqref{eq:xorind} holds for $x_2$. Each coordinate, considered in isolation, is statistically independent of the label. Yet the two coordinates together determine it with certainty. In particular, both individual correlations vanish. The lesson is direct: absence of marginal association does not imply absence of a multivariate relationship. Confounding and Simpson's paradox are distinct phenomena, but all illustrate the dangers of interpreting aggregate associations without examining the underlying structure.
+
+\section{From observations to predictive decisions}
+The XOR example introduced a map from the original measurements to a new space. More generally, if $x$ denotes the information available about an object, a map $\phi$ assigns it a numerical representation
+\begin{equation}
+ z=\phi(x)\in\R^p.
+ \label{eq:featuremap}
+\end{equation}
+The map in Eq.~\eqref{eq:featuremap} provides the collection of vectors $z_n$ that supplies the inputs of Eq.~\eqref{eq:dataset}. The image of $\phi$ need not be a linear subspace; it is simply the set of possible representations. The label $t_n$ is a separate quantity, recorded when the outcome of interest is observed.
+
+For a concrete example, let $x$ be the number of days since a customer's last purchase. We may represent this information through two coordinates, $u=x/30$ and $v=1$ if $x>30$, or $v=0$ otherwise. The resulting vector is $z=(u,v)^T$. The first coordinate is a rescaled duration, and the second is an indicator of whether a month has elapsed. Table~\ref{tab:customers} lists four synthetic observations alongside their later purchase outcomes. No information from the future label is included among the inputs.
+
+\begin{table}[ht]
+\centering
+\caption{Synthetic customer data; the target records a future purchase.}
+\label{tab:customers}
+\begin{tabular}{crrrc}
+\toprule
+Customer & Days $x$ & $u=x/30$ & $v=\mathbf 1_{x>30}$ & Target $t$\\
+\midrule
+A& 6 & 0.2 &0&1\\
+B& 18& 0.6 &0&1\\
+C& 45& 1.5 &1&0\\
+D& 60& 2.0 &1&0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+For imbalanced data, predicting every example as negative attains 99\% accuracy when prevalence is 1\%, but identifies no positive instances. Precision and recall are $\mathrm{TP}/(\mathrm{TP}+\mathrm{FP})$ and $\mathrm{TP}/(\mathrm{TP}+\mathrm{FN})$, respectively; precision is undefined if there are no predicted positives. Precision--recall curves help reveal performance at low prevalence \cite{saito}. Validation should preserve realistic prevalence and temporal ordering and ensure that all features are available at prediction time. Calibration addresses a distinct question: does the empirical frequency among similarly scored cases agree with the predicted probability?
+
+Prediction is not yet decision-making. Estimating the probability of a purchase differs from estimating the incremental probability caused by an offer. For instance, a customer who is very likely to purchase without an offer may be a poor candidate for an expensive discount. The relevant quantity is the difference between the probability of purchase under the offer and under its absence, for otherwise comparable customers. Identifying this difference requires assumptions or experimental evidence beyond a conventional predictive fit. Decisions should be assessed against incremental benefits and costs.
+
+\section{Logistic regression and complete separation}
+\subsection{From a threshold to a probability}
+The perceptron returns a class, but it does not express uncertainty. A score infinitesimally above zero and one far above zero produce the same output. Suppose instead that we seek a smooth function of the score, taking values strictly between zero and one. The logistic function is defined by
+\begin{equation}
+ \sigma(s)=\frac{1}{1+e^{-s}}.
+ \label{eq:sigmoid}
+\end{equation}
+It is strictly increasing, equals $1/2$ at zero, tends to zero as $s\to-\infty$, and tends to one as $s\to+\infty$. This permits us to replace the sharp threshold in Eq.~\eqref{eq:threshold} with a continuous probability model. The two functions are compared in Fig.~\ref{fig:sigmoid}.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[>=Stealth,x=.65cm,y=2.2cm,font=\small]
+\begin{scope}
+\draw[gray,->] (-4.15,0)--(4.25,0) node[right]{$s$};
+\draw[gray,->] (0,-.14)--(0,1.23) node[above]{$H(s)$};
+\draw[densely dotted,gray] (-4,1)--(4,1);
+\draw[very thick] (-4,0)--(0,0);
+\draw[very thick] (0,1)--(4,1);
+\draw[fill=white,thick] (0,0) circle (1.7pt);
+\fill (0,1) circle (1.7pt);
+\node[left] at (0,1) {$1$};
+\node[below] at (0,-.12) {$0$};
+\node at (0,-.38) {(a) Threshold};
+\end{scope}
+\begin{scope}[xshift=7.4cm]
+\draw[gray,->] (-4.15,0)--(4.25,0) node[right]{$s$};
+\draw[gray,->] (0,-.14)--(0,1.23) node[above]{$\sigma(s)$};
+\draw[densely dotted,gray] (-4,1)--(4,1);
+\draw[densely dotted,gray] (-4,.5)--(4,.5);
+\draw[very thick,domain=-4:4,samples=80] plot (\x,{1/(1+exp(-\x))});
+\node[left] at (0,1) {$1$};
+\node[left,fill=white,inner sep=1pt] at (0,.5) {$1/2$};
+\node[below] at (0,-.12) {$0$};
+\node at (0,-.38) {(b) Logistic function};
+\end{scope}
+\end{tikzpicture}
+\caption{The threshold function (a) and the logistic function (b). Both change their class decision at zero, but the latter varies continuously with the score.}
+\label{fig:sigmoid}
+\end{figure}
+
+Using the augmented notation of Eq.~\eqref{eq:augment}, the probability assigned to class $1$ for observation $z$ is
+\begin{equation}
+ p(z)=\sigma(w^T\widetilde z).
+ \label{eq:prob}
+\end{equation}
+A prediction of class $1$ is obtained by taking $p(z)\geq 1/2$. Thus the geometric decision boundary is still Eq.~\eqref{eq:hyperplane}. Unlike the threshold model, however, logistic regression distinguishes points that lie close to the boundary from those with large positive or negative scores.
+
+\subsection{The likelihood function}
+To determine the parameters, we ask how much probability the model assigns to the data that were actually observed. For one observation $n$, write $p_n=p(z_n)$. If $t_n=1$, the assigned probability is $p_n$; if $t_n=0$, it is $1-p_n$. Both cases are represented by the expression
+\begin{equation}
+ p_n^{t_n}(1-p_n)^{1-t_n}.
+ \label{eq:bernoulli}
+\end{equation}
+Assuming that the labels are conditionally independent given the input vectors and that the model uses the same parameter vector for all observations, we multiply the probabilities in Eq.~\eqref{eq:bernoulli}. The resulting function of $w$ is the likelihood,
+\begin{equation}
+ L(w)=\prod_{n=1}^N p_n^{t_n}(1-p_n)^{1-t_n}.
+ \label{eq:originallikelihood}
+\end{equation}
+We maximize this expression with respect to the parameter vector, not the data. Because $\sigma(-s)=1-\sigma(s)$ and $y_n=2t_n-1$, Eq.~\eqref{eq:originallikelihood} can be written more compactly as
+\begin{equation}
+ L(w)=\prod_{n=1}^N \sigma(y_n w^T\widetilde z_n).
+ \label{eq:likelihood}
+\end{equation}
+It is often easier to minimize the negative logarithm of the likelihood. Applying $-\log$ to Eq.~\eqref{eq:likelihood} transforms the product into a sum and reverses the optimization:
+\begin{equation}
+ \ell(w)=-\log L(w)
+ =\sum_{n=1}^N\log(1+e^{-y_n w^T\widetilde z_n}).
+ \label{eq:loss}
+\end{equation}
+For finite parameters each summand is positive. The question is whether this sum attains its smallest possible value at some finite vector.
+
+\subsection{Bishop's Exercise 4.14}
+The exercise in \textit{Pattern Recognition and Machine Learning} \cite{bishop} asks us to examine the maximum-likelihood solution when the data are linearly separable. The essential point is that a separating direction is sufficient to obtain perfect class decisions, but not to maximize the likelihood at any finite distance along that direction. We state the result precisely.
+
+\begin{proposition}[Complete separation]
+Suppose that a nonempty finite dataset admits a vector $w_0$ such that
+\begin{equation}
+ m_n=y_nw_0^T\widetilde z_n>0,\qquad n=1,\ldots,N.
+ \label{eq:margin}
+\end{equation}
+Then the likelihood in Eq.~\eqref{eq:likelihood} has supremum $1$ and the loss in Eq.~\eqref{eq:loss} has infimum $0$. Neither value is attained at a finite parameter vector.
+\end{proposition}
+\begin{proof}
+Choose any positive scalar $c$ and set $w=cw_0$. Scaling by a positive number preserves the sign of every score, so all class decisions remain correct. The signed scores in Eq.~\eqref{eq:margin}, however, increase in magnitude by the factor $c$. Substitution into Eq.~\eqref{eq:likelihood} gives
+\begin{equation}
+ L(cw_0)=\prod_{n=1}^N\frac{1}{1+e^{-cm_n}}.
+ \label{eq:scaledlik}
+\end{equation}
+Because $m_n>0$, the exponential $e^{-cm_n}$ tends to zero as $c\to+\infty$. Every factor in Eq.~\eqref{eq:scaledlik} therefore tends to one. There are finitely many factors, so
+\begin{equation}
+ \lim_{c\to+\infty}L(cw_0)=1.
+ \label{eq:limitlik}
+\end{equation}
+For any finite $w$, every factor in Eq.~\eqref{eq:likelihood} is strictly less than one and strictly positive. Hence $L(w)<1$. Together with Eq.~\eqref{eq:limitlik}, this proves that $1$ is the supremum but not a maximum.
+
+The same argument can be expressed quantitatively for the loss. Let $m_*=\min_n m_n$, which is positive because the dataset is finite and strictly separable. The elementary inequality $\log(1+u)\leq u$ for $u\geq0$ yields
+\begin{equation}
+ 0<\ell(cw_0)\leq\sum_{n=1}^Ne^{-cm_n}\leq Ne^{-cm_*}.
+ \label{eq:lossbound}
+\end{equation}
+The last expression in Eq.~\eqref{eq:lossbound} tends to zero. Accordingly, zero is the infimum of the loss, but no finite vector attains it.
+\end{proof}
+
+The proof does not prescribe a unique separating direction. Every strictly separating ray produces the same limiting likelihood. Nor does it ask us to make the signed scores vanish; doing so would assign probability $1/2$ to the observations rather than probability approaching one for their correct classes.
+
+The conclusion changes if the optimization problem is modified. For example, adding a quadratic penalty to the loss produces the function
+\begin{equation}
+ \ell_\lambda(w)=\ell(w)+\frac{\lambda}{2}\|w\|^2,\qquad\lambda>0.
+ \label{eq:regularized}
+\end{equation}
+The penalty makes $\ell_\lambda$ tend to infinity as the norm of $w$ diverges. Since $\ell$ is convex and the quadratic term is strictly convex, the new objective has a unique finite minimizer when all parameter components are penalized. This is a different optimization problem, not an exception to the preceding proposition.
+
+
+\section{Geometry of the signed distance}
+The likelihood argument treats the norm and direction of the parameter vector together. Geometry allows us to distinguish them. Consider a point $z$ and the hyperplane of Eq.~\eqref{eq:hyperplane}. The point $Q$ on this hyperplane that is closest to $z$ is its orthogonal projection. Since $a$ is normal to the hyperplane, there must exist a real number $\alpha$ such that
+\begin{equation}
+ Q=z-\alpha a.
+ \label{eq:projansatz}
+\end{equation}
+In Eq.~\eqref{eq:projansatz}, the point $Q$ belongs to $\mathcal H$, which means that $a^TQ+b=0$. Inserting Eq.~\eqref{eq:projansatz} into this condition gives $a^Tz-\alpha\|a\|^2+b=0$. Solving for $\alpha$ and substituting back, we obtain
+\begin{equation}
+ Q=z-\frac{a^Tz+b}{\norm{a}^2}a.
+ \label{eq:projection}
+\end{equation}
+Its signed perpendicular distance is the component of the displacement $z-Q$ along the unit normal:
+\begin{equation}
+ d(z,\mathcal H)=\frac{a^T(z-Q)}{\|a\|}
+               =\frac{a^Tz+b}{\norm{a}}.
+ \label{eq:distance}
+\end{equation}
+The ordinary nonnegative distance is $|d|$. The sign distinguishes the two sides of the hyperplane. Notice that the intercept does not belong in the denominator: it translates the hyperplane rather than determining its normal.
+
+Equation~\eqref{eq:distance} gives the affine score a direct geometric interpretation:
+\begin{equation}
+ f(z)=\|a\|\,d(z,\mathcal H).
+ \label{eq:distance-score}
+\end{equation}
+Multiplying both $a$ and $b$ by the positive number $c$ leaves the hyperplane, the projection and the signed distance unchanged. The score instead becomes $cf(z)$. Therefore the limit in Bishop's exercise changes the probabilities assigned by the model, but it does not push observations farther from the separating hyperplane.
+
+To illustrate, return to customer $C$ in Table~\ref{tab:customers}, with coordinates $z=(1.5,1)^T$. Choose $a=(1,-3)^T$ and $b=0$, so the separating line is $u-3v=0$. Its score and projection are obtained by Eqs.~\eqref{eq:affine} and \eqref{eq:projection}:
+\begin{equation}
+ f(C)=-1.5,\qquad Q=(1.65,0.55)^T.
+ \label{eq:exampleq}
+\end{equation}
+Applying Eq.~\eqref{eq:distance}, the signed distance becomes $-1.5/\sqrt{10}\simeq-0.4743$. The negative sign indicates the side of the line occupied by the point. Figure~\ref{fig:projection} makes this construction explicit.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[scale=2.5,>=Stealth]
+\draw[->] (0,0)--(3.1,0) node[right]{$u$};
+\draw[->] (0,0)--(0,1.42) node[above]{$v$};
+\draw[thick] (0,0)--(3,1) node[right]{$u-3v=0$};
+\coordinate (C) at (1.5,1); \coordinate (Q) at (1.65,.55);
+\draw[dashed,thick] (C)--(Q) node[midway,left]{$|d|$};
+\fill (C) circle (.025) node[above left]{$C$};
+\draw[fill=white,thick] (Q) circle (.025) node[below left]{$Q$};
+\draw[->,very thick] (Q)--++(.16,-.48) node[right]{$a$};
+\draw ($(Q)+(.07,.0233)$)--++(-.0233,.07)--++(-.07,-.0233);
+\end{tikzpicture}
+\caption{Orthogonal projection of customer $C$ onto the score-zero line. The signed distance is negative because $C-Q$ opposes the normal.}
+\label{fig:projection}
+\end{figure}
+
+Since the observed label of $C$ is zero and its score is given by Eq.~\eqref{eq:exampleq}, the probability assigned to the correct label is $1-\sigma(-1.5)=\sigma(1.5)\simeq0.8176$. If both weights are doubled, the score becomes $-3$, and the probability assigned to the correct label increases to approximately $0.9526$. The geometric distance has not changed. It is important to distinguish this construction from a statistical prediction error: $Q$ is another point in the coordinate space, whereas the model predicts a class or probability. A prediction is evaluated against the observed label, not against its projection onto the separating hyperplane.
+
+\section{Implicit bias and maximum margin}
+Bishop's result establishes that the likelihood can approach one along every separating ray. This raises a further question: if there are infinitely many separating directions, does a particular optimization procedure select one rather than another? The geometry of maximum-margin methods \cite{cortes} offers a natural candidate.
+
+For the homogeneous formulation, use the augmented vectors of Eq.~\eqref{eq:augment} and consider the distance from each signed observation to the separating hyperplane in the augmented coordinate space. The smallest signed margin for a nonzero separating $w$ is
+\begin{equation}
+ \gamma(w)=\min_{1\leq n\leq N}\frac{y_n w^T\widetilde z_n}{\|w\|}.
+ \label{eq:maxmargin}
+\end{equation}
+The ratio in Eq.~\eqref{eq:maxmargin} is unchanged by positive rescaling of $w$. Maximizing this quantity is therefore a problem of choosing its direction. Equivalently, one may normalize the smallest unscaled signed score to one, then minimize the squared norm of the weight vector:
+\begin{equation}
+ \widehat w=\arg\min_w\frac12\|w\|^2
+ \quad\text{subject to}\quad
+ y_nw^T\widetilde z_n\geq1,\quad n=1,\ldots,N.
+ \label{eq:svm}
+\end{equation}
+This is the homogeneous hard-margin problem. When the constant coordinate is included in $\widetilde z$, the norm penalizes the intercept as well; the geometry is not identical to an affine support-vector machine with an unpenalized intercept.
+
+Now consider minimizing the logistic loss \eqref{eq:loss} using full-batch gradient descent. If $w_k$ is the parameter vector after $k$ iterations and $\eta>0$ is the step size, the update is
+\begin{equation}
+ w_{k+1}=w_k-\eta\nabla\ell(w_k).
+ \label{eq:gd}
+\end{equation}
+The update in Eq.~\eqref{eq:gd} is not constrained to follow a fixed ray. Differentiating Eq.~\eqref{eq:loss} makes this evident:
+\begin{equation}
+ \nabla\ell(w)=-\sum_{n=1}^N\frac{y_n\widetilde z_n}{1+e^{y_nw^T\widetilde z_n}}.
+ \label{eq:gradient}
+\end{equation}
+In Eq.~\eqref{eq:gradient}, every observation contributes in the direction of its signed vector, with a coefficient that decays as its signed score increases. Even when all labels are classified correctly, the update may continue because the gradient need not vanish.
+
+Soudry et al. \cite{soudry} prove a striking result for homogeneous logistic regression on strictly separable data, with gradient descent under appropriate step-size conditions. In this setting the norm of the iterates diverges, but their normalized direction converges:
+\begin{equation}
+ \lim_{k\to\infty}\|w_k\|=\infty,\qquad
+ \lim_{k\to\infty}\frac{w_k}{\|w_k\|}
+       =\frac{\widehat w}{\|\widehat w\|}.
+ \label{eq:soudry}
+\end{equation}
+In Eq.~\eqref{eq:soudry}, $\widehat w$ is the solution of Eq.~\eqref{eq:svm}. This is a deeper conclusion than complete separation alone: the likelihood does not specify a preferred ray, yet the optimization dynamics select the maximum-margin direction. The word \textit{bias} in this context refers to a preference induced by the optimization algorithm. It is not the intercept $b$ of Eq.~\eqref{eq:affine}, and it is not an explicit penalty of the form in Eq.~\eqref{eq:regularized}.
+
+The result depends on the objective, architecture and optimization geometry. It must not be extended without further hypotheses to arbitrary algorithms or nonlinear neural networks. Nor does classification without training errors establish accurate probabilities or future predictive performance.
+
+\section{Conclusion}
+Classical statistical learning is changing rather than disappearing. XOR demonstrates that representation affects linear separability. Complete separation demonstrates that a well-defined classifier need not have a finite likelihood optimum. Implicit bias shows that an optimization algorithm can select a geometrically distinguished direction even when the objective has no finite minimizer. These distinctions remain relevant regardless of the size or architecture of the deployed system.
+\begin{thebibliography}{99}
+\bibitem{halley} E. Halley, \textit{Of the Breslau Bills of mortality} (1693), Royal Society Archives, CLP/21/45. \href{https://makingscience.royalsociety.org/items/clp_21_45/paper-of-the-breslau-bills-of-mortality-by-edmond-halley}{Archival record}.
+\bibitem{fisher} R. A. Fisher, \textit{The use of multiple measurements in taxonomic problems}, Annals of Eugenics 7, 179--188 (1936). \url{https://doi.org/10.1111/j.1469-1809.1936.tb02137.x}.
+\bibitem{durand} D. Durand, \textit{Risk Elements in Consumer Instalment Financing}, NBER (1941). \href{https://www.nber.org/books-and-chapters/risk-elements-consumer-instalment-financing}{NBER publication}.
+\bibitem{glahn} H. R. Glahn and D. A. Lowry, \textit{The Use of Model Output Statistics (MOS) in Objective Weather Forecasting}, Journal of Applied Meteorology 11, 1203--1211 (1972). \href{https://vlab.noaa.gov/documents/6609493/8231727/Glahn_1972.pdf}{NOAA full text}.
+\bibitem{mcp} W. S. McCulloch and W. Pitts, \textit{A logical calculus of the ideas immanent in nervous activity}, Bulletin of Mathematical Biophysics 5, 115--133 (1943). \url{https://doi.org/10.1007/BF02478259}.
+\bibitem{hebb} D. O. Hebb, \textit{The Organization of Behavior: A Neuropsychological Theory}, Wiley, New York (1949). \href{https://wellcomecollection.org/works/g4sfzum4}{Catalog record}.
+\bibitem{rosenblatt} F. Rosenblatt, \textit{The perceptron: a probabilistic model for information storage and organization in the brain}, Psychological Review 65, 386--408 (1958). \url{https://doi.org/10.1037/h0042519}.
+\bibitem{cox} D. R. Cox, \textit{The Regression Analysis of Binary Sequences}, Journal of the Royal Statistical Society B 20, 215--232 (1958). \url{https://doi.org/10.1111/j.2517-6161.1958.tb00292.x}.
+\bibitem{minsky} M. Minsky and S. A. Papert, \textit{Perceptrons: An Introduction to Computational Geometry}, MIT Press (1969). \url{https://mitpress.mit.edu/9780262630221/perceptrons/}.
+\bibitem{rumelhart} D. E. Rumelhart, G. E. Hinton and R. J. Williams, \textit{Learning representations by back-propagating errors}, Nature 323, 533--536 (1986). \url{https://doi.org/10.1038/323533a0}.
+\bibitem{cortes} C. Cortes and V. Vapnik, \textit{Support-vector networks}, Machine Learning 20, 273--297 (1995). \url{https://doi.org/10.1007/BF00994018}.
+\bibitem{vaswani} A. Vaswani et al., \textit{Attention Is All You Need}, Advances in Neural Information Processing Systems 30 (2017). \url{https://arxiv.org/abs/1706.03762}.
+\bibitem{hollmann} N. Hollmann et al., \textit{Accurate predictions on small data with a tabular foundation model}, Nature 637, 319--326 (2025). \url{https://doi.org/10.1038/s41586-024-08328-6}.
+\bibitem{brynjolfsson} E. Brynjolfsson, D. Li and L. Raymond, \textit{Generative AI at Work}, Quarterly Journal of Economics 140, 889--942 (2025). \url{https://doi.org/10.1093/qje/qjae044}.
+\bibitem{lang} K. L\aa ng et al., \textit{Artificial intelligence-supported screen reading versus standard double reading in the Mammography Screening with Artificial Intelligence trial (MASAI)}, Lancet Oncology 24, 936--944 (2023). \url{https://doi.org/10.1016/S1470-2045(23)00298-X}.
+\bibitem{novikoff} A. B. J. Novikoff, \textit{On convergence proofs for perceptrons}, Symposium on the Mathematical Theory of Automata, Polytechnic Institute of Brooklyn (1962). \href{https://cs.uwaterloo.ca/~y328yu/classics/novikoff.pdf}{Paper}.
+\bibitem{saito} T. Saito and M. Rehmsmeier, \textit{The Precision-Recall Plot Is More Informative than the ROC Plot When Evaluating Binary Classifiers on Imbalanced Datasets}, PLoS ONE 10, e0118432 (2015). \url{https://doi.org/10.1371/journal.pone.0118432}.
+\bibitem{bishop} C. M. Bishop, \textit{Pattern Recognition and Machine Learning}, Springer (2006), Chapter 4, Exercise 4.14. \href{https://www.microsoft.com/en-us/research/publication/pattern-recognition-machine-learning/}{Author's publication page}.
+\bibitem{soudry} D. Soudry, E. Hoffer, M. S. Nacson, S. Gunasekar and N. Srebro, \textit{The Implicit Bias of Gradient Descent on Separable Data}, Journal of Machine Learning Research 19(70), 1--57 (2018). \url{https://jmlr.org/papers/v19/18-188.html}.
+\end{thebibliography}
+\end{document}

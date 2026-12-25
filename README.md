@@ -4,6 +4,12 @@
 
 This repository gathers companion articles, bibliographic references and supplementary materials derived from the recorded conversations. Each episode is accompanied by a LaTeX article and its compiled PDF, in which the discussion is organized, factual and technical inaccuracies are corrected, and relevant arguments and references are developed. The [episode directive](directives/AI_Talks_Episode_Prompt.md) describes the editorial workflow.
 
+## Episodes
+
+| Episode | Subject | Video | Materials |
+| --- | --- | --- | --- |
+| [01](ep_01/README.md) | Is Classical Machine Learning Becoming Obsolete? Perceptrons, XOR and the geometry of logistic regression | [YouTube](https://www.youtube.com/watch?v=hxrooUrWyNA) | [PDF](ep_01/AI_Talks_EP01_Technical_Note.pdf) · [LaTeX](ep_01/AI_Talks_EP01_Technical_Note.tex) · [Reference audit](ep_01/bibliography_verification.csv) |
+
 ## About the Author
 
 **Dr. Osvaldo L. Santos-Pereira**<br>
