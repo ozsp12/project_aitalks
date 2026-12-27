@@ -8,6 +8,9 @@ This episode examines Miguel Alcubierre's 1994 warp-drive proposal and the disti
 
 - [Technical note (PDF)](AI_Talks_EP02_Technical_Note.pdf) — 13-page companion article with numbered equations, figures and 15 references.
 - [LaTeX source](AI_Talks_EP02_Technical_Note.tex) — self-contained article with embedded TikZ/PGFPlots figures and bibliography.
+- [Bibliography verification script](verify_bibliography.py) — checks URL accessibility, registered DOI identity and title, and archive citation metadata.
+- [Verification report (CSV)](bibliography_verification.csv) — link-by-link results, registry metadata, HTTP status, final destination and verification timestamp.
+- [Independent evidence (CSV)](bibliography_evidence.csv) — dated corroboration of restricted publisher destinations and a pagination metadata discrepancy.
 - [Assets](assets/) — manuscript-style thumbnails, including original PNGs and publication-ready JPEGs.
 
 ## Thumbnails
@@ -20,6 +23,16 @@ This episode examines Miguel Alcubierre's 1994 warp-drive proposal and the disti
 The illustrations are schematic representations of warp-drive geometry, not numerical renderings of the Alcubierre metric.
 
 ## Reproducibility
+
+Run the reference audit from the episode directory using Python 3.9 or later (standard library only):
+
+    python verify_bibliography.py
+
+Use the strict option to additionally require successful HTTP access at every original destination:
+
+    python verify_bibliography.py --strict-http
+
+**Verification on 2026-12-27:** all 15 references were verified: the four cited DOIs returned matching titles from Crossref, ten arXiv entries and one NUMDAM entry returned matching citation-title metadata. Twelve original links returned HTTP 200; three DOI destinations returned HTTP 403 but the DOI identity and title were confirmed. Independent evidence is recorded separately without modifying the automated HTTP results. The script exited with code 0 in reference-validity mode. The strict HTTP criterion is not satisfied. In addition, Crossref confirms Natário's page range of 1157–1165, despite the arXiv journal-reference field reporting 1157–1166.
 
 Compile the note with:
 

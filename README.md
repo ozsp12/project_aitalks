@@ -8,8 +8,8 @@ This repository gathers companion articles, bibliographic references and supplem
 
 | Episode | Subject | Video | Materials |
 | --- | --- | --- | --- |
-| [01](ep_01/README.md) | Is Classical Machine Learning Becoming Obsolete? Perceptrons, XOR and the geometry of logistic regression | [YouTube](https://www.youtube.com/watch?v=hxrooUrWyNA) | [PDF](ep_01/AI_Talks_EP01_Technical_Note.pdf) · [LaTeX](ep_01/AI_Talks_EP01_Technical_Note.tex) · [Reference audit](ep_01/bibliography_verification.csv) |
-| [02](EP02/README.md) | The Alcubierre Warp Drive and Beyond: geometry, causality and energy conditions | [YouTube](https://www.youtube.com/watch?v=2RHn_mU1J9Y) | [PDF](EP02/AI_Talks_EP02_Technical_Note.pdf) · [LaTeX](EP02/AI_Talks_EP02_Technical_Note.tex) · [Assets](EP02/assets/) |
+| [01](EP01/README.md) | Is Classical Machine Learning Becoming Obsolete? Perceptrons, XOR and the geometry of logistic regression | [YouTube](https://www.youtube.com/watch?v=hxrooUrWyNA) | [PDF](EP01/AI_Talks_EP01_Technical_Note.pdf) · [LaTeX](EP01/AI_Talks_EP01_Technical_Note.tex) · [Reference audit](EP01/bibliography_verification.csv) |
+| [02](EP02/README.md) | The Alcubierre Warp Drive and Beyond: geometry, causality and energy conditions | [YouTube](https://www.youtube.com/watch?v=2RHn_mU1J9Y) | [PDF](EP02/AI_Talks_EP02_Technical_Note.pdf) · [LaTeX](EP02/AI_Talks_EP02_Technical_Note.tex) · [Reference audit](EP02/bibliography_verification.csv) · [Assets](EP02/assets/) |
 
 ## About the Author
 
